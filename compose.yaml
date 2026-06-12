@@ -1,0 +1,14 @@
+services:
+  api:
+    build: .
+    container_name: apad-api
+    ports:
+      - "8000:8000"
+    volumes:
+      # Bind source code into the container for live reload
+      - .:/app
+      # Keep the container's virtualenv; don't let the bind mount shadow it
+      - /app/.venv
+    command: uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    env_file:
+      - .env

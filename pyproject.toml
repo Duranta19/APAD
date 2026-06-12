@@ -1,0 +1,14 @@
+[project]
+name = "apad"
+version = "0.1.0"
+description = "A paper a day. Blogs Summary and Story"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "google-api-python-client>=2.197.0",
+    "google-auth>=2.53.0",
+    "pymongo>=4.17.0",
+    "python-multipart>=0.0.32",
+    "uvicorn[standard]>=0.34",
+]
