@@ -1,0 +1,688 @@
+role: user
+
+===== block 1: text =====
+Summarize this scientific paper.
+
+The paper's text and tables follow, then its figures as images.
+
+## Page 1
+
+Bridging Classification and Localization in X-Ray Fracture
+Diagnosis via Weakly-Supervised Vision Transformers
+Abdulrahman Al-Shanoon
+School of Computer Science
+University of Guelph
+Guelph, Canada
+alshanoa@uoguelph.ca
+Edward Sykes
+School of Computer Science
+University of Guelph
+Guelph, Canada
+sykes@uoguelph.ca
+Abstract
+Bone fracture diagnosis from radiographs is a crucial yet time-
+consuming job requiring professional interpretation. Typical fully
+supervised learning methods require expensive and often scarce an-
+notation data, especially in medical imaging. We propose a weakly
+supervised learning (WSL) approach for automatic fracture clas-
+sification that mimics the holistic strategy of human radiologist.
+In our method, Vision Transformer (ViT) models (including Base,
+Large, distillation, and self-supervised variants) are trained using
+only image-level labels without any bounding box annotations.
+Despite the absence of localized supervision, our WSL ViT-based
+models achieve high fracture detection accuracy on the FracAtlas
+dataset of musculoskeletal X-rays. More importantly, the learned
+self-attention maps provide human interpretable heatmaps high-
+lighting suspect regions, effectively bridging classification and lo-
+calization. We demonstrate that our approach detects fractures like
+a human radiologist, scanning the entire image and focusing on
+abnormal patterns through learned attention. Experimental results
+showed that our WSL ViT-based architecture outperforms recent
+CNN-based methods in classification accuracy while also producing
+reliable visual explanations. Our best-performing model, a distilled
+ViT (DeiT) variant, achieved 94% classification accuracy with ROC
+AUC of 0.93. This work establishes a promising step toward accu-
+rate and interpretable fracture detection with minimal supervision.
+Potentially reducing the need for expensive localization annotations
+and aiding clinical decision-making.
+CCS Concepts
+• Computing methodologies → Image classification; Weakly
+supervised learning; Neural networks; • Applied computing →
+Medical imaging.
+Keywords
+Weakly Supervised, Fracture Classification, Vision Transformer,
+Attention Heatmap
+ACM Reference Format:
+Abdulrahman Al-Shanoon and Edward Sykes. 2025. Bridging Classification
+and Localization in X-Ray Fracture Diagnosis via Weakly-Supervised Vision
+Transformers. In 2025 8th International Conference on Digital Medicine and
+This work is licensed under a Creative Commons Attribution 4.0 International License.
+DMIP 2025, Tokyo, Japan
+© 2025 Copyright held by the owner/author(s).
+ACM ISBN 979-8-4007-2068-0/25/11
+https://doi.org/10.1145/3785443.3785461
+Image Processing (DMIP 2025), November 27–30, 2025, Tokyo, Japan. ACM,
+New York, NY, USA, 7 pages. https://doi.org/10.1145/3785443.3785461
+1
+Introduction
+Bone fractures are commonly diagnosed using X-ray radiographs,
+but interpreting these images can be challenging and time-intensive
+even for expert radiologists [15]. Practically speaking, gaining ac-
+cess to trained radiology services in most of the low-and-middle-
+income countries is greatly challenging. The increase of an aging
+population and chronic diseases have recently led to considerable
+radiology workforce shortages [7, 14]. Missed fractures or diag-
+nostic errors (by junior radiologists) can lead to delayed treatment
+and adverse outcomes [24]. Therefore, there is a growing need for
+computer-aided diagnosis (CAD) systems to assist radiologists in
+detecting fractures with high accuracy and speed and build confi-
+dence to make such decisions [1].
+Traditional fully supervised machine learning approaches re-
+quire detailed annotations such as bounding boxes or masks for the
+fracture locations. Acquiring such localized annotations is labor-
+intensive, often requiring multiple trained radiologists for consen-
+sus which is thus costly and scarce. As a result, many existing X-ray
+datasets (e.g., MURA, [21] provide only global labels (e.g., “abnor-
+mal” vs. “normal”). Nevertheless, utilizing such datasets, with their
+limited information, for developing AI classification models is a
+non-trivial task. The nature of bone fractures is often subtle and
+detailed, with minimal textural patterns, making them difficult to
+detect even for trained radiologists, let alone AI model.
+A human radiologist typically examines the entire X-ray holisti-
+cally, then mentally zooms in on suspicious areas using experience
+and anatomical knowledge. Inspired by this process, we believe in
+the possibility of designing and building AI model which works at
+the same manner. We proposed a novel framework with weakly-
+supervised learning (WSL) method, employing Vision Transformers
+(ViTs) as backbone models. This approach is named as Weakly-
+Supervised-Vision (WSV) framework. ViTs are well-suited for this
+task because their self-attention mechanism allows the model to
+focus on important image regions without requiring predefined
+region-of-interest (ROIs) or sliding windows. In a ViT, information
+from all parts of the image can be aggregated, potentially enabling
+the model’s classification decision to be influenced by a small frac-
+ture region even if supervision is only global. We hypothesize that
+if our WSV model learns to detect the subtle signals of a fracture to
+classify an image as “fractured,” its attention weights can be used to
+infer the location of the fracture. However, this approach requires
+unique steps to enable the AI model to meticulously learn benefi-
+cial features and build training weights accordingly, which then
+47
+
+## Page 2
+
+DMIP 2025, November 27–30, 2025, Tokyo, Japan
+Abdulrahman Al-Shanoon and Edward Sykes
+assist in predicting fractures localization information. The model’s
+internal attention acts as a surrogate for an explicit detection head.
+Figure 1 presents an end-to-end pipeline for our weakly-supervised
+fracture detection framework utilizing ViT models. This pipeline in-
+tegrates fracture classification with explainability through attention-
+based heatmaps, providing both diagnostic predictions and inter-
+pretability.
+Figure 1: Overview of the Weakly-Supervised-Vision (WSV)
+framework for fracture localization.
+Medical input images are trained with ViT-based models and without bounding boxes
+or diagnostic labels. Several ViT variants (e.g., distilled, masked, or self-supervised)
+are explored. Our WSV model generates self-attention maps that are post-processed
+to produce interpretable attention-based heatmaps for localization and analysis.
+Initially, X-ray radiographs undergo standardized preprocessing
+steps. Images are then utilized to train the ViT models through
+a WSL approach. The pipeline includes five distinct ViT variants,
+each employing unique training strategies to evaluate the impact
+of different pre-training methods and model capacities on fracture
+detection.
+Finally, resulting attention heatmaps are superimposed onto orig-
+inal radiographic images, offering visual explanations of model’s
+predictions. Explainability significantly assists clinicians in ver-
+ifying and interpreting the model’s decisions. Bridging the gap
+between classification and underlying diagnostic reasoning.
+Our best-performing models achieved high accuracy, rivaling
+fully supervised approaches, despite not using bounding box an-
+notations. Our WSV framework is designed to generate attention
+heatmaps to visualize where the model is “looking” when it predicts
+a fracture. Thereby providing trust in the model’s predictions. The
+main contributions of our work are as follows:
+• Annotation-efficient fracture classification. We show that WSL
+ViTs accurately classify bone fractures from radiographs using only
+image-level labels, removing the need for costly bounding-box an-
+notations.
+• Built-in explainability. Transformer self-attention mechanism
+produces heatmaps that localise suspected fracture sites, offering
+interpretable diagnostic cues without additional modules.
+• State-of-the-art results on FracAtlas. Our best WSL ViT attains
+94% accuracy, surpassing recent CNN-based binary classifiers and
+detector-style models that rely on dense labels.
+• Radiologist-like reasoning. Quantitative and qualitative analyses
+reveal that the model mimics a radiologist’s workflow. Scanning
+the full image, then concentrating on abnormal patterns to reach a
+diagnosis.
+2
+Related work
+Fracture detection and classification. Early approaches often
+relied on supervised learning with convolutional neural networks
+(CNNs) method [4] trained on X-ray images [5, 20]. For exam-
+ple, CNN-based classifiers have been used to distinguish normal
+vs. fractured radiographs in datasets like MURA [2, 22]. However,
+purely global classification can be challenging for fractures, which
+are often small and localized. Traditional object detection has also
+been applied when localization annotations are available. FracAt-
+las, being a recent comprehensive dataset, enabled some of the
+first benchmarking of these methods. For instance, [2] tackled Fra-
+cAtlas with a YOLOv8 model for fracture detection. These fully
+supervised detection models show promise, but they require precise
+bounding box labels for training, which are expensive to obtain. In
+contrast, our work does not use any local annotations, we rely only
+on image-level labels, making the problem one of WSL abnormality
+detection.
+Weakly Supervised Learning in Medical Imaging. WSL has
+emerged as an attractive paradigm in medical image analysis to
+reduce annotation costs [9]. A study in [24] has introduced a no-
+table WSL approach for pelvic fractures. A global multiple-instance
+learning classifier to propose candidate regions, followed by a re-
+fined classifier on those regions. This method yielded high Area
+Under the Curve (AUC) ( 0.97) on pelvic X-rays. Similarly, (Choi,
+Park et al. 2024) developed a WSL model for detecting multiple ver-
+tebral compression fractures from whole-spine CTs. These works,
+although reported complex system design, underscore the potential
+of WSL methods. This is useful for fractures since clinicians often
+know an X-ray is positive but not every image comes with a marked
+bounding box.
+Vision Transformers in Medical Imaging. ViTs have recently
+gained popularity in medical image analysis due to their strong
+performance and ability to model long-range dependencies. ViTs
+have surpassed CNN accuracy in tasks like chest X-ray pathology
+classification [18] and retinal disease detection [17]. Besides global
+context understanding, a key advantage of ViTs is the self-attention
+layers that produce attention weights. Which can be visualized
+as saliency maps for model decisions. Researchers explored the
+explainability in medicine. [10] compared ViT attention maps with
+traditional methods like Grad-CAM on various medical tasks. They
+observed that raw maps can sometimes better highlight regions in-
+fluencing the prediction than Grad-CAM, especially if transformers
+are self-supervised models.
+In our study, extracted attention heatmaps indicate which parts of
+the X-ray contributed most to the “fractured” prediction. This is
+analogous to the use of a prior study in [2], who generated heatmaps
+from an intermediate layer of a YOLOv8 model. In this paper, we
+leveraged the beneficial of ViT global context understanding and
+self-attention mechanism which enables our model to capture long-
+range dependencies across the entire image. Unlike CNNs based
+research in [11] which focuses on local receptive field, ViT is capa-
+ble to attend the whole image at once to better modeling of complex
+spatial relationships.
+Self-Supervised and Transfer Learning for Fractures. Given
+the limited size of medical datasets, transfer learning and self-
+supervised learning (SSL) [16], [3] methods are usable in healthcare
+48
+
+## Page 3
+
+Bridging Classification and Localization in X-Ray Fracture Diagnosis via Weakly-Supervised Vision Transformers
+DMIP 2025, November 27–30, 2025, Tokyo, Japan
+advancements. Prior works leveraged ImageNet-pretrained CNNs
+and even self-supervised models. Recent study reached 92.44% accu-
+racy using 5-fold cross-validation, compared to earlier CNN-based
+approaches which ranged between 86% and 95% [13].
+Literature shows a trend toward reducing annotation require-
+ments via WSL and improving interpretability by employing atten-
+tion mechanisms or explainable AI (XAI). We unify these trends
+by leveraging ViTs for WSL fracture classification and interpreting
+their attention to localize fractures.
+3
+Methodology
+Data Preprocessing and Splitting
+To ensure robust learning during the training phase and enable fair
+evaluation, data preparation is critically important. As it directly
+impacts model accuracy and performance. All X-ray images were
+preprocessed to ensure consistency and optimal model performance.
+Preprocessing steps included:
+• Resizing: Each radiograph was resized to 224×224 pixels to match
+the input size expected by ViTs [19].
+• Color channels: Original X-ray images (grayscale) were converted
+to RGB by duplicating the single channel into three. Since the ViT
+models require 3-channel input (as they were pretrained on RGB
+images).
+• Normalization: Pixel intensities standardized using mean and
+standard deviation from pretrained model’s original training data.
+Ensuring input consistency and preventing convergence issues dur-
+ing training.
+For dataset splitting, we divided the data into separate training, val-
+idation, and test sets to enable unbiased evaluation. Approximately
+70% were used for training, 15% for validation, and 15% for final
+testing.
+Model Selection and Training
+To assess the influence of architecture design and pre-training
+strategies on model performance, we fine-tuned five different ViT
+models on our dataset. As illustrated in Figure 1, each model was
+selected to represent a distinct variant of ViT (differing in size or
+pre-training technique), as listed below:
+• ViT-Base (Google), introduced by [12], with 12 transformer layers,
+768 hidden size, 3072 feed-forward size, 12 attention heads, and 86
+million parameters. Uses 16×16 patch embeddings at 224×224 res-
+olution, pre-trained on ImageNet-21k dataset (14M images, 21k
+classes).
+• ViT-Large (Google), a larger ViT with 24 layers and 16 attention
+heads ( 307M parameters) [25]. This variant has the same patch
+size (16) and resolution (224) but significantly higher capacity than
+ViT-Base, allowing us to examine the effect of model size on per-
+formance.
+• DeiT-Base (Facebook), a Data-Efficient [23] based on ViT-Base
+trained on ImageNet-1k with a knowledge distillation approach.
+DeiT introduces an additional distillation token alongside the stan-
+dard [CLS] token during training, which learns from a teacher
+CNN’s predictions through self-attention mechanism. This token-
+based distillation aims to improve efficiency and accuracy using far
+less data than the original ViT.
+• BEiT-Base (Microsoft), pre-trained with a self-supervised masked
+image. BEiT by [6] trained on ImageNet-21k. Predicting masked
+patch tokens, instead of supervised classification. We include BEiT
+to evaluate the benefit of self-supervised pre-training on our task.
+• DINO ViT-B/16 (Facebook), trained using the self-distillation with
+no labels [8]. The model is trained to match the representations
+of a momentum updated teacher network, yielding high-quality
+features without labels. We use ViT-B/16 model from DINO to see
+how a purely self-supervised performs after fine-tuning.
+We trained each model individually on our training dataset
+(which was identical for all models to ensure fairness). Training
+involved replacing the original classification head of the pre-trained
+model with a new randomly initialized feed-forward layer whose
+output size matches our number of target classes. We used a stan-
+dard cross-entropy loss to train the models to classify the input
+images into the correct categories.
+Each model was trained under the same training regime as much
+as possible. We utilized the Adam optimizer (𝛽1 = 0.9, 𝛽2 = 0.999)
+with an initial learning rate (tuned to each model, around the 1e-4
+to 5e-5 range) and a batch size that the hardware could handle. We
+applied a learning rate schedule (learning rate warm-up for a few
+epochs followed by cosine decay) to stabilize training. All mod-
+els were trained for a fixed number of epochs (or until validation
+performance plateaued) with early stopping in place to prevent
+overfitting.
+Attention-Based Heatmap Generation
+A core part of our methodology is using the ViT models’ self-
+attention to explain their predictions. In ViT, each head learns
+to focus on certain image patches. In particular, ViTs prepend a
+learnable classification token [CLS] to the sequence of image patch
+tokens, and the final hidden state of [CLS] is used for classification.
+Input image is split into fixed-size patches (16 × 16). Each patch is
+flattened and linearly projected into a vector. Those vectors are the
+input tokens (like word embeddings in NLP).
+The attention weights between the [CLS] token and the image
+patches can thus tell us which patches were most influential for the
+model’s decision. In other words, the attention map of the [CLS]
+token over all patch tokens highlights the important image regions
+that “summarize” the image for the model’s prediction.
+To visualize this, we generated attention heatmaps for each
+model and input image. When performing a forward pass on an
+image, the model (with output_attentions=True) provides the at-
+tention matrices from each transformer layer. Each such matrix
+has shape (heads × N_tokens × N_tokens), where N_tokens = num-
+ber of patch tokens + special tokens (197 for most models, since
+14×14=196 patches + 1 [CLS]. Except DeiT which has 198 with the
+extra token). We focused on the last layer’s attention, since deeper
+layers capture the most refined, task-specific attention patterns.
+From the final layer’s attention tensor, we extracted the submatrix
+corresponding to the [CLS] token’s attention to all patch tokens.
+Concretely, this means taking the row (or column, depending on
+implementation) of the attention matrix that corresponds to the
+[CLS] query attending to other tokens. This yields a vector of length
+196 (for 196 patches) per attention head, representing how much at-
+tention that head gives to each patch. We then aggregated across all
+heads to get a single importance score per patch. In our implemen-
+tation, we averaged the attention weights from all heads in the last
+layer. This treats all heads equally, one could also experiment with
+weighted sums, but simple averaging is a straightforward choice.
+49
+
+## Page 4
+
+DMIP 2025, November 27–30, 2025, Tokyo, Japan
+Abdulrahman Al-Shanoon and Edward Sykes
+This produces a 196-dimensional raw attention score vector for the
+image. Where higher values indicate patches, the model attended
+to more strongly via the [CLS] token.
+Next, we transformed this raw attention vector into a heatmap
+that aligns with the image. We reshaped the 196-length vector
+into a 14×14 matrix, corresponding to the original 14×14 grid of
+image patches. This 14×14 attention map was then upsampled to the
+full image resolution (224×224) for visualization. We used bicubic
+interpolation to smoothly enlarge the low-resolution attention map
+to image size. After upsampling, we applied a Gaussian blur (with
+a small radius, e.g. 2–4 pixels) to spread the attention and make
+the visualization smoother. We also normalized the attention map
+values to a 0–1 range (by subtracting the min and dividing by the
+max). Which helps in consistently mapping the intensities to a
+color scale. The resulting matrix was then overlaid on the original
+image (e.g. using a heatmap colormap with some transparency), to
+highlight the regions of the image that the model focused on.
+4
+Experimental Setup and Results
+Dataset and Training. We evaluated five state-of-the-art ViT mod-
+els on the FracAtlas radiographic fracture dataset. This is for binary
+classification (fracture vs. no fracture), under a WSL setting that re-
+lied solely on global image-level labels without the use of bounding
+box annotations. This setup mimics real-world clinical scenarios
+where detailed annotations are often unavailable. FracAtlas con-
+tains 4,083 musculoskeletal radiographs, with 717 images (922 in-
+stances) of fractures annotated by expert radiologists. Notably, it
+includes both global classification labels (fractured or not) for each
+image and detailed local annotations (masks and boxes) for each
+fracture. While the local annotations enable supervised detection
+and segmentation, our work focuses on the more challenging but
+practical scenario of learning from only the weak (global) labels.
+We aim to develop an AI model that can identify fractures under
+these weakly-supervised conditions, essentially asking the model to
+“detect fractures like a human radiologist” without being explicitly
+told where the fracture is.
+Evaluation Procedure. We evaluated each trained model’s per-
+formance on a held-out test set. We used identical evaluation proto-
+cols for all models to enable a fair comparison. We primarily report
+classification accuracy (the percentage of test images correctly clas-
+sified) for each model. These metrics were computed by comparing
+the model’s predicted labels to the ground-truth labels of the test
+set. We present the evaluation results separately for each model,
+rather than as an ensemble. This means we can directly compare,
+for example, how the ViT-Large performed versus the ViT-Base, or
+whether the DeiT (with distillation) outperformed the DINO model,
+etc.
+Table 1 summarizes the performance of each model on the frac-
+ture classification task. Notably, all models achieved reasonably
+high accuracy (82–94%) and AUC (0.7–0.93), demonstrating effective
+discrimination between fractured and normal radiographs. DeiT-
+base achieved the highest performance, with an accuracy of 94%
+and a Receiver Operating Characteristic (ROC) AUC of 0.93. Demon-
+strating its strong generalization capacity and effectiveness in data-
+limited medical imaging contexts. Closely following, ViT-base, at-
+tained an accuracy of 87.6% and a ROC AUC of 0.87, highlighting
+its suitability as a robust baseline architecture for medical image
+classification under weak supervision.
+Table 1: Performance of each WSV ViT-based model on the
+fracture classification task
+Model
+Model details
+Accuracy
+ROC AUC
+ViT-base
+Patch16-224, ImageNet-21k, Google
+87.6%
+0.87
+ViT-large
+Patch16-224, ImageNet-21k, Google
+82.5%
+0.714
+DeiT-base
+Patch16-224, Facebook
+94%
+0.93
+DINO-ViT-B/16
+Self-Supervised, Facebook
+86%
+0.835
+BEiT-base
+Patch16-224, Microsoft
+82.6%
+0.67
+In contrast, ViT-large, despite its greater capacity, underper-
+formed with an accuracy of 82.5% and a ROC AUC of 0.714. This is
+likely due to overfitting and the model’s sensitivity to the limited su-
+pervision signal. DINO-ViT-B/16, achieved 86% accuracy and a ROC
+AUC of 0.835. It is validating the potential of self-supervised pre-
+training in extracting meaningful features, though falling slightly
+behind the top supervised counterparts. Meanwhile, BEiT-base,
+showed low performance (82.6% accuracy, 0.67 ROC AUC). Suggest-
+ing a possible mismatch between its pretraining objective and the
+fracture classification task.
+Findings emphasize that DeiT and ViT-base, when pretrained
+appropriately and fine-tuned under weak supervision, are better
+suited for global label-driven fracture detection. Supporting their
+clinical potential for explainable and trustworthy AI-assisted diag-
+nosis.
+Comparison with Prior Work (CNN-Based Approach). We
+compare our ViT-based results with a recent fully supervised CNN
+approach on the same FracAtlas dataset. [2] applied the YOLOv8m
+model (a CNN-based object detector) for fracture classification and
+localization in a fully supervised manner. The study reported a
+binary classification accuracy of 83.1%. Our approach leverages
+ViT under a weakly supervised regime, relying only on global la-
+bels without any bounding box information. Despite the reduced
+annotation effort, our WSV model performed well, significantly
+outperforming the supervised CNN in both accuracy and discrimi-
+native power. This direct comparison highlights two key advantages
+of our WSV ViT-based methodology:
+• Annotation-efficiency: Achieving superior performance without
+relying on expensive and time-consuming bounding box labels.
+• Model generalization: The transformer-based models, particularly
+DeiT and ViT-base, have demonstrated enhanced ability to differen-
+tiate fractures across varying score thresholds (higher ROC AUC)
+compared to CNNs trained fully supervised.
+ROC Curve Analysis. To assess the discriminative performance of
+our WSV models across various thresholds, we plotted ROC curves
+for each ViT-based model (see Figures 2). These curves illustrate the
+trade-off between true positive rate (sensitivity) and false positive
+rate across different classification thresholds.
+Figure 2 (a) provides a focused comparison between our two best
+models: DeiT-base and ViT-base. The ROC curve for DeiT-base stays
+consistently closer to the top-left corner of the plot, reflecting its
+superior ability to distinguish fractured from non-fractured cases at
+nearly every operating point. At low false positive rates (FPR < 0.2),
+DeiT maintains high true positive rates, indicating its suitability
+50
+
+### Table 4.1
+| Model | Modeldetails | Accuracy | ROCAUC |
+| --- | --- | --- | --- |
+| ViT-base | Patch16-224,ImageNet-21k,Google | 87.6% | 0.87 |
+| ViT-large | Patch16-224,ImageNet-21k,Google | 82.5% | 0.714 |
+| DeiT-base | Patch16-224,Facebook | 94% | 0.93 |
+| DINO-ViT-B/16 | Self-Supervised,Facebook | 86% | 0.835 |
+| BEiT-base | Patch16-224,Microsoft | 82.6% | 0.67 |
+
+## Page 5
+
+Bridging Classification and Localization in X-Ray Fracture Diagnosis via Weakly-Supervised Vision Transformers
+DMIP 2025, November 27–30, 2025, Tokyo, Japan
+for applications requiring high precision or conservative alerting
+thresholds.
+Figure 2 displays an overlay of ROC curves for all five ViT vari-
+ants used in this study. The DeiT-base model demonstrates the
+strongest performance, followed by ViT-base, and DINO-ViT-B/16.
+In contrast, ViT-Large and BEiT-base plotted lower curves. The
+clear separation between the top-performing and underperforming
+models highlights the sensitivity of this task to model architecture
+and pretraining strategy. Importantly, all models outperformed ran-
+dom chance (AUC = 0.5), but only the top-tier models approached
+clinically useful discrimination. These ROC analyses reaffirm the
+quantitative superiority of DeiT-base among our WSL ViT models.
+(a)
+(b)
+Figure 2: ROC Curve Overlay: WSV Models on FracAtlas
+Dataset. (a) our best WSV models, (b) all five ViT-based mod-
+els.
+Heatmap Visualization and Explainability
+An essential part of our experimental analysis is the use of explain-
+able AI techniques to understand and verify where the models are
+looking in the image to make their decisions. For each model, we
+generated class activation heatmaps (using attention rollout tech-
+niques) overlayed on the input radiographs to highlight the region’s
+most indicative of a fracture. Figure 3 shows representative exam-
+ples of ground-truth radiographs (top-row) and attention heatmaps
+(lower-row) generated by our WSV best models, superimposed onto
+original radiographs.
+For instance, top-left-row in Figure 3, displays a fracture located
+in the foot region (marked clearly by the yellow bounding box as
+ground-truth). The generated attention map strongly aligns with
+this area, indicated by high-intensity red and yellow activations
+precisely where the fracture is labeled. Similarly, other examples
+highlight arm fractures. The attention maps effectively highlight
+the regions where the fractured bone is most likely located.
+These visualizations demonstrate the interpretability capabil-
+ities of our ViT models, providing radiologists with an intuitive
+and practical way to verify AI predictions. By observing these at-
+tention heatmaps, clinicians can gain confidence in the model’s
+diagnostic reasoning, quickly confirming whether predictions cor-
+respond to plausible fracture sites. This implicit localization ability
+underscores the promise of our WSL approach, which achieves not
+only competitive quantitative classification performance but also
+intuitive interpretability without expensive detailed annotations.
+Our explainability approach is analogous to the prior YOLOv8-
+based study [2], which employed EigenCAM to highlight fracture lo-
+cations alongside YOLO’s detections. In comparison, our heatmaps
+offer a similar interpretive benefit: even without explicit bounding
+box outputs. This not only helps in validating true positives (seeing
+that the model “attended” to the correct fracture site), but also in
+analyzing errors. For instance, if the model missed a fracture, the
+heatmap might show it was looking at an incorrect region, pointing
+to potential reasons for the mistake.
+4.1
+Discussion
+Implications of Findings. Our best models reached high accuracy,
+which is competitive with recent CNN-based. This implies that
+ViTs carry powerful feature representations that transfer well to
+detecting subtle anomalies in X-rays. From a clinical perspective,
+an accuracy in the high 90s suggests the model can identify most
+of fracture cases correctly, making it a potentially useful assistive
+tool for radiologists.
+Another implication is the demonstration of using explainable
+AI with transformers. We demonstrated that these models are not
+“black boxes” but can provide human-interpretable clues for their
+decisions. The qualitatively accurate heatmaps build confidence
+that model’s predictions are based on relevant image features (e.g. a
+discontinuity in bone structure), rather than spurious correlations.
+5
+Conclusion and Future Directions
+We presented a weakly supervised deep learning framework for
+bone fracture classification using ViT architectures. Our approach
+relies solely on global binary labels (fractured vs. non-fractured)
+without the need for explicit bounding box annotations. Mimicking
+the holistic reasoning process of human radiologists.
+The results demonstrate that our best models, DeiT-base and
+ViT-base, achieve competitive classification accuracy (up to 94%)
+and AUC (up to 0.93), outperform the performance of fully super-
+vised CNN-based detectors. Moreover, by leveraging self-attention
+mechanisms, these models produce interpretable heatmaps that
+51
+
+## Page 6
+
+DMIP 2025, November 27–30, 2025, Tokyo, Japan
+Abdulrahman Al-Shanoon and Edward Sykes
+Figure 3: Sample attention heatmaps produced by our WSV best models, overlaid on the original radiographs. Upper level are
+the ground-truth radiographs, lower level are the generated heatmaps.
+accurately highlight fracture regions. This is offering a transparent
+decision-making process and aiding clinical trust. This capability
+reduces annotation burden and opens new pathways for deploying
+scalable AI tools in real-world clinical workflows.
+Future work will explore integrating explicit localization, domain-
+specific pretraining, and clinical validation to further enhance
+model utility. In addition, AI based reinforcement learning could be
+integrated, advancing the use of trial-and-error human radiologist
+in medical imaging diagnostics.
+References
+[1] Iftekharul Abedeen, Md Ashiqur Rahman, Fatema Zohra Prottyasha, Tasnim
+Ahmed, Tareque Mohmud Chowdhury, and Swakkhar Shatabda. 2023. Fracatlas:
+A dataset for fracture classification, localization and segmentation of muscu-
+loskeletal radiographs. Scientific data 10, 1 (2023), 521.
+[2] Filza Akhlaq, Subhan Ali, Ali Shariq Imran, Sher Muhammad Daudpota, and
+Zenun Kastrati. 2024. Diving deep into bone anomalies on the fracatlas dataset
+using deep learning and explainable ai. In 2024 International Conference on Engi-
+neering & Computing Technologies (ICECT). IEEE, 1–6.
+[3] Abdulrahman Al-Shanoon and Haoxiang Lang. 2022. Learn to grasp unknown-
+adjacent objects for sequential robotic manipulation. Journal of Intelligent &
+Robotic Systems 105, 4 (2022), 83.
+[4] Abdulrahman Al-Shanoon, Yanjun Wang, and Haoxiang Lang. 2022. DeepNet-
+Based 3D Visual Servoing Robotic Manipulation. Journal of Sensors 2022, 1 (2022),
+3511265.
+[5] Fatimah Alzubaidi, Patrick Makuluni, Stuart R Clark, Jan Erik Lie, Peyman
+Mostaghimi, and Ryan T Armstrong. 2022. Automatic fracture detection and
+characterization from unwrapped drill-core images using mask R–CNN. Journal
+of Petroleum Science and Engineering 208 (2022), 109471.
+[6] Hangbo Bao, Li Dong, Songhao Piao, and Furu Wei. 2021. Beit: Bert pre-training
+of image transformers. arXiv preprint arXiv:2106.08254 (2021).
+[7] Adrian P Brady, Graciano Paulo, Boris Brkljacic, Christian Loewe, Martina Szuc-
+sich, Monika Hierath, and European Society of Radiology. 2025. Current status of
+radiologist staffing, education and training in the 27 EU Member States. Insights
+into Imaging 16, 1 (2025), 59.
+[8] Mathilde Caron, Hugo Touvron, Ishan Misra, Hervé Jégou, Julien Mairal, Piotr
+Bojanowski, and Armand Joulin. 2021. Emerging properties in self-supervised
+vision transformers. In Proceedings of the IEEE/CVF international conference on
+computer vision. 9650–9660.
+[9] Euijoon Choi, Doohyun Park, Geonhui Son, Seongwon Bak, Taejoon Eo, Dae-
+myung Youn, and Dosik Hwang. 2024. Weakly supervised deep learning for
+diagnosis of multiple vertebral compression fractures in CT. European Radiology
+34, 6 (2024), 3750–3760.
+[10] Minjae Chung, Jong Bum Won, Ganghyun Kim, Yujin Kim, and Utku Ozbulak.
+2024. Evaluating Visual Explanations of Attention Maps for Transformer-Based
+Medical Imaging. In International Conference on Medical Image Computing and
+Computer-Assisted Intervention. Springer, 110–120.
+[11] Kaushik Das and Arun Kr Baruah. 2025. Object Detection in the Healthcare
+Industry Using Yolo: A Better Way Than CNN. In Revolutionizing Healthcare:
+Impact of Artificial Intelligence on Diagnosis, Treatment, and Patient Care. Springer,
+29–41.
+[12] Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov, Dirk Weissenborn, Xi-
+aohua Zhai, Thomas Unterthiner, Mostafa Dehghani, Matthias Minderer, Georg
+Heigold, Sylvain Gelly, et al. 2020. An image is worth 16x16 words: Transformers
+for image recognition at scale. arXiv preprint arXiv:2010.11929 (2020).
+[13] Shyam Gupta and Dhanisha Sharma. 2024. Bone Fracture Classification using
+Transfer Learning. arXiv preprint arXiv:2406.15958 (2024).
+[14] Andrew B Jing, Naveen Garg, Jiajie Zhang, and Jeffrey J Brown. 2025. AI solutions
+to the radiology workforce shortage. npj Health Systems 2, 1 (2025), 20.
+[15] Taekyeong Kim, Nam Hoon Moon, Tae Sik Goh, and Im Doo Jung. 2023. Detec-
+tion of incomplete atypical femoral fracture on anteroposterior radiographs via
+explainable artificial intelligence. Scientific reports 13, 1 (2023), 10415.
+[16] Jianfei Liu, Sayantan Bhadra, Omid Shafaat, Pritam Mukherjee, Christopher
+Parnell, and Ronald M Summers. 2025. A unified approach to medical image
+segmentation by leveraging mixed supervision and self and transfer learning
+(MIST). Computerized Medical Imaging and Graphics 122 (2025), 102517.
+[17] Clément Playout, Renaud Duval, Marie Carole Boucher, and Farida Cheriet. 2022.
+Focused attention in transformers for interpretable classification of retinal images.
+Medical Image Analysis 82 (2022), 102608.
+[18] Yalamanchili Salini and J HariKiran. 2023. ViT: quantifying chest X-ray images
+using vision transformer & XAI technique. SN Computer Science 4, 6 (2023), 754.
+[19] Sukhendra Singh, Manoj Kumar, Abhay Kumar, Birendra Kumar Verma, Kumar
+Abhishek, and Shitharth Selvarajan. 2024. Efficient pneumonia detection using
+Vision Transformers on chest X-rays. Scientific reports 14, 1 (2024), 2487.
+52
+
+## Page 7
+
+Bridging Classification and Localization in X-Ray Fracture Diagnosis via Weakly-Supervised Vision Transformers
+DMIP 2025, November 27–30, 2025, Tokyo, Japan
+[20] Siva S Sinthura, Y Prathyusha, K Harini, Y Pranusha, and B Poojitha. 2019. Bone
+fracture detection system using CNN algorithm. In 2019 International Conference
+on Intelligent Computing and Control Systems (ICCS). IEEE, 545–549.
+[21] Anna Solovyova and Igor Solovyov. 2020. X-ray bone abnormalities detection
+using mura dataset. arXiv preprint arXiv:2008.03356 (2020).
+[22] Shaghayegh Shahiri Tabarestani, Ali Aghagolzadeh, and Mehdi Ezoji. 2021. Bone
+fracture detection and localization on mura database using faster-rcnn. In 2021
+7th International Conference on Signal Processing and Intelligent Systems (ICSPIS).
+IEEE, 1–6.
+[23] Hugo Touvron, Matthieu Cord, Matthijs Douze, Francisco Massa, Alexandre
+Sablayrolles, and Hervé Jégou. 2021. Training data-efficient image transformers
+& distillation through attention. In International conference on machine learning.
+PMLR, 10347–10357.
+[24] Yirui Wang, Le Lu, Chi-Tung Cheng, Dakai Jin, Adam P Harrison, Jing Xiao,
+Chien-Hung Liao, and Shun Miao. 2019. Weakly supervised universal fracture
+detection in pelvic x-rays. In International conference on medical image computing
+and computer-assisted intervention. Springer, 459–467.
+[25] Bichen Wu, Chenfeng Xu, Xiaoliang Dai, Alvin Wan, Peizhao Zhang, Zhicheng
+Yan, Masayoshi Tomizuka, Joseph Gonzalez, Kurt Keutzer, and Peter Vajda. 2020.
+Visual transformers: Token-based image representation and processing for com-
+puter vision. arXiv preprint arXiv:2006.03677 (2020).
+53
+
+===== block 2: image =====
+mime_type: image/png
+data (684048 base64 chars): iVBORw0KGgoAAAANSUhEUgAADm4AAAatCAIAAADv48OKAAAACXBIWXMAAA7EAAAOxAGVKw4bAAfTvElE...
+
+===== block 3: image =====
+mime_type: image/png
+data (71080 base64 chars): iVBORw0KGgoAAAANSUhEUgAAAxYAAAJOCAIAAACldgbeAAAACXBIWXMAAA7EAAAOxAGVKw4bAADP7klE...
+
+===== block 4: image =====
+mime_type: image/png
+data (110788 base64 chars): iVBORw0KGgoAAAANSUhEUgAAAxYAAAJOCAIAAACldgbeAAAACXBIWXMAAA7EAAAOxAGVKw4bAAFEQ0lE...
+
+===== block 5: image =====
+mime_type: image/png
+data (1059704 base64 chars): iVBORw0KGgoAAAANSUhEUgAABaYAAANeCAIAAABmlE6LAAAACXBIWXMAAA7EAAAOxAGVKw4bAAwgSklE...

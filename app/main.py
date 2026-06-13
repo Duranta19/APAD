@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from app import database
 from app.routes.drive import router as drive_router
+from app.routes.task import router as task_router
 
 
 @asynccontextmanager
@@ -22,6 +23,7 @@ app = FastAPI(
 )
 
 app.include_router(drive_router)
+app.include_router(task_router)
 
 
 @app.get("/")
