@@ -114,6 +114,7 @@ def extract_images(
 def build_multimodal_message(
     pdf_bytes: bytes,
     instruction: str = "Summarize this scientific paper.",
+    include_images: bool = True,
 ) -> dict[str, Any]:
     """Assemble ONE multimodal chat message from a PDF.
 
@@ -121,28 +122,32 @@ def build_multimodal_message(
     tables) followed by one image block per embedded figure. The blocks use
     LangChain's standard content format, accepted by HumanMessage across
     Claude, GPT and Gemini chat models.
+
+    Set include_images=False for text-only models (e.g. Llama 3.3, Gemma):
+    the figures are dropped and only the text/tables block is sent.
     """
     text = extract_text_and_tables(pdf_bytes)
+    figures_note = (
+        "The paper's text and tables follow, then its figures as images.\n\n"
+        if include_images
+        else "The paper's text and tables follow.\n\n"
+    )
     content: list[dict[str, Any]] = [
         {
             "type": "text",
-            "text": (
-                f"{instruction}\n\n"
-                "The paper's text and tables follow, then its figures as "
-                "images.\n\n"
-                f"{text}"
-            ),
+            "text": f"{instruction}\n\n{figures_note}{text}",
         }
     ]
 
-    for image in extract_images(pdf_bytes):
-        content.append(
-            {
-                "type": "image",
-                "source_type": "base64",
-                "data": image["data"],
-                "mime_type": image["mime_type"],
-            }
-        )
+    if include_images:
+        for image in extract_images(pdf_bytes):
+            content.append(
+                {
+                    "type": "image",
+                    "source_type": "base64",
+                    "data": image["data"],
+                    "mime_type": image["mime_type"],
+                }
+            )
 
     return {"role": "user", "content": content}

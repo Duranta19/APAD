@@ -6,6 +6,7 @@ Credentials are loaded once and cached.
 """
 
 import io
+import json
 import os
 from functools import lru_cache
 from typing import Any
@@ -16,9 +17,9 @@ from googleapiclient.http import MediaIoBaseDownload, MediaIoBaseUpload
 
 SCOPES = ["https://www.googleapis.com/auth/drive"]
 
-SERVICE_ACCOUNT_FILE = os.getenv(
-    "GOOGLE_SERVICE_ACCOUNT_FILE", "gcp-service.account.json"
-)
+# Service account credentials are read from the environment (the whole JSON
+# key as a single var), never from a file on disk.
+SERVICE_ACCOUNT_JSON = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON", "")
 DRIVE_FOLDER_ID = os.getenv("GDRIVE_FOLDER_ID", "")
 
 # Service accounts have no Drive storage quota, so they cannot own uploaded
@@ -34,8 +35,14 @@ GOOGLE_NATIVE_PREFIX = "application/vnd.google-apps."
 
 @lru_cache(maxsize=1)
 def _credentials() -> service_account.Credentials:
-    credentials = service_account.Credentials.from_service_account_file(
-        SERVICE_ACCOUNT_FILE, scopes=SCOPES
+    if not SERVICE_ACCOUNT_JSON:
+        raise RuntimeError(
+            "GOOGLE_SERVICE_ACCOUNT_JSON is not set; add the service account "
+            "key JSON to your .env file."
+        )
+    info = json.loads(SERVICE_ACCOUNT_JSON)
+    credentials = service_account.Credentials.from_service_account_info(
+        info, scopes=SCOPES
     )
     if IMPERSONATE_SUBJECT:
         credentials = credentials.with_subject(IMPERSONATE_SUBJECT)
