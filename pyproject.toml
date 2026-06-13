@@ -5,6 +5,7 @@ description = "A paper a day. Blogs Summary and Story"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "apscheduler>=3.11.2",
     "fastapi>=0.115",
     "google-api-python-client>=2.197.0",
     "google-auth>=2.53.0",
