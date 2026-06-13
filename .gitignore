@@ -3,4 +3,5 @@ CLAUDE.md
 __pycache__/
 *.pyc
 .env
-.claude/gcp-service.account.json
+.claude/
+gcp-service.account.json
