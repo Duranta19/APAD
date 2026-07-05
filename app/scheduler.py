@@ -17,9 +17,7 @@ import os
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from app.services import pipeline
-from app.services.digest import send_pending_digest
-from app.services.sync import sync_drive_folder
+from app.services import cycle
 
 logger = logging.getLogger(__name__)
 
@@ -30,26 +28,17 @@ _scheduler: BackgroundScheduler | None = None
 
 
 def _run_daily_cycle() -> None:
-    """Sync Drive, process one pending paper, then send the digest.
+    """Run the shared cycle from the scheduler's worker thread.
 
-    Runs in the scheduler's worker thread, so each step is wrapped — the job
-    must never raise and crash that thread.
+    The worker thread has no running event loop, so drive the async cycle with
+    asyncio.run. cycle.run_cycle already isolates each step, so this wrapper
+    only needs to guard against the whole thing raising and crashing the
+    thread.
     """
     try:
-        sync_drive_folder()
+        asyncio.run(cycle.run_cycle())
     except Exception:  # noqa: BLE001
-        logger.exception("Daily cycle: Drive sync failed")
-
-    try:
-        pipeline.process_next()
-    except Exception:  # noqa: BLE001
-        logger.exception("Daily cycle: paper processing failed")
-
-    try:
-        # send_pending_digest is async; the worker thread has no running loop.
-        asyncio.run(send_pending_digest())
-    except Exception:  # noqa: BLE001
-        logger.exception("Daily cycle: digest send failed")
+        logger.exception("Daily cycle failed")
 
 
 def start_scheduler() -> BackgroundScheduler:

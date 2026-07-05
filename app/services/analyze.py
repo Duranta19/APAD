@@ -79,36 +79,66 @@ INSTRUCTION = (
     "described in the system message."
 )
 
-# Match a fenced ```json ... ``` block first; otherwise we fall back to the
-# first balanced-looking {...} span.
-_FENCE_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
-
-
 # Trailing commas before a closing brace/bracket are the most common reason
 # otherwise-valid model JSON fails to parse; strip them as a repair pass.
 _TRAILING_COMMA_RE = re.compile(r",(\s*[}\]])")
 
+# The schema keys we expect on the real object. Models sometimes emit stray
+# little objects (a lone "{...}" in prose, a leaked equation) alongside the
+# answer; scoring by how many of these keys a candidate carries lets us pick
+# the actual result rather than the first brace we stumble on.
+_SCHEMA_KEYS = frozenset(
+    {
+        "title",
+        "authors",
+        "abstract",
+        "venue",
+        "published",
+        "doi",
+        "keywords",
+        "story",
+        "summary",
+        "contributions",
+        "future_work",
+        "keyword_definitions",
+        "data_availability",
+        "code_availability",
+    }
+)
+
+
+def _best_object(text: str) -> dict[str, Any] | None:
+    """Return the best schema-matching JSON object embedded anywhere in text.
+
+    Scans every '{' and asks json's decoder to read one complete value from
+    there, so a real object survives leading junk (stray '{', echoed paper
+    text) and trailing junk (a spurious '}') — raw_decode stops at the object's
+    own closing brace. The candidate matching the most schema keys wins.
+    """
+    decoder = json.JSONDecoder()
+    best: dict[str, Any] | None = None
+    best_score = 0
+    for match in re.finditer(r"\{", text):
+        try:
+            parsed, _ = decoder.raw_decode(text, match.start())
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(parsed, dict):
+            continue
+        score = len(_SCHEMA_KEYS & parsed.keys())
+        if score > best_score:
+            best, best_score = parsed, score
+    return best
+
 
 def _extract_json(text: str) -> dict[str, Any]:
     """Pull the JSON object out of a model reply that may wrap it in junk."""
-    candidates: list[str] = []
-    fenced = _FENCE_RE.search(text)
-    if fenced:
-        candidates.append(fenced.group(1))
-    # Greedy first-brace-to-last-brace span as a fallback.
-    start, end = text.find("{"), text.rfind("}")
-    if start != -1 and end > start:
-        candidates.append(text[start : end + 1])
-    candidates.append(text.strip())
-
-    for candidate in candidates:
-        for attempt in (candidate, _TRAILING_COMMA_RE.sub(r"\1", candidate)):
-            try:
-                parsed = json.loads(attempt)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(parsed, dict):
-                return parsed
+    # Try the raw text first, then a trailing-comma-repaired copy — the repair
+    # fixes the single most common reason a real object won't parse.
+    for candidate in (text, _TRAILING_COMMA_RE.sub(r"\1", text)):
+        found = _best_object(candidate)
+        if found is not None:
+            return found
 
     # Surface what the model actually said so the failure is diagnosable.
     preview = text[:2000].replace("\n", "\\n")

@@ -37,6 +37,23 @@ logger = logging.getLogger(__name__)
 # (APIStatusError) plus connection/timeout failures (APIError base).
 _FALLBACK_ERRORS = (openai.APIError, groq.APIError)
 
+
+def _is_json_validation_error(error: Exception) -> bool:
+    """True if a provider rejected our strict JSON mode (400 json_validate_failed).
+
+    Groq/OpenAI-compatible servers do grammar-constrained decoding for
+    response_format={"type": "json_object"}; when the model's output fails that
+    validator they return a hard 400 whose body carries code
+    'json_validate_failed'. The (recoverable) draft lives in the error body, but
+    the request itself failed — so we detect this to retry unconstrained.
+    """
+    body = getattr(error, "body", None)
+    if isinstance(body, dict):
+        err = body.get("error")
+        if isinstance(err, dict) and err.get("code") == "json_validate_failed":
+            return True
+    return "json_validate_failed" in str(error)
+
 # OpenAI-compatible providers reachable via ChatOpenAI: base_url + key env var.
 # Groq has its own client (ChatGroq) and is handled separately.
 _OPENAI_COMPAT: dict[str, tuple[str, str]] = {
@@ -126,32 +143,54 @@ def invoke_with_fallback(
     last_error: Exception | None = None
     total = len(MODELS)
     for tier, (provider, model) in enumerate(MODELS, start=1):
-        try:
-            response = _model(provider, model).invoke(messages, **invoke_kwargs)
-            logger.info(
-                "LLM call succeeded on tier %d/%d %s/%s",
-                tier,
-                total,
-                provider,
-                model,
-            )
-            return response
-        except _FALLBACK_ERRORS as error:
-            status = getattr(error, "status_code", "n/a")
-            last_error = error
-            next_tier = (
-                f" — trying tier {tier + 1}/{total}" if tier < total else ""
-            )
-            logger.warning(
-                "Tier %d/%d %s/%s failed (status %s): %s%s",
-                tier,
-                total,
-                provider,
-                model,
-                status,
-                error,
-                next_tier,
-            )
+        # Per-tier kwargs: a JSON-mode rejection lets us retry this same tier
+        # once with response_format stripped before advancing to the next.
+        kwargs = dict(invoke_kwargs)
+        while True:
+            try:
+                response = _model(provider, model).invoke(messages, **kwargs)
+                logger.info(
+                    "LLM call succeeded on tier %d/%d %s/%s",
+                    tier,
+                    total,
+                    provider,
+                    model,
+                )
+                return response
+            except _FALLBACK_ERRORS as error:
+                # Strict JSON mode rejected the output: retry this model once
+                # unconstrained. The prompt still demands JSON and the caller
+                # parses tolerantly, so we recover instead of losing the tier.
+                if "response_format" in kwargs and _is_json_validation_error(
+                    error
+                ):
+                    logger.warning(
+                        "Tier %d/%d %s/%s rejected strict JSON mode; retrying "
+                        "without response_format",
+                        tier,
+                        total,
+                        provider,
+                        model,
+                    )
+                    kwargs.pop("response_format")
+                    continue
+
+                status = getattr(error, "status_code", "n/a")
+                last_error = error
+                next_tier = (
+                    f" — trying tier {tier + 1}/{total}" if tier < total else ""
+                )
+                logger.warning(
+                    "Tier %d/%d %s/%s failed (status %s): %s%s",
+                    tier,
+                    total,
+                    provider,
+                    model,
+                    status,
+                    error,
+                    next_tier,
+                )
+                break
 
     logger.error("All %d LLM tiers failed", total)
     raise last_error  # type: ignore[misc]  # MODELS non-empty -> last_error set
