@@ -68,10 +68,17 @@ def init_db() -> dict[str, list[str]]:
             IndexModel([("sent_at", DESCENDING)]),
         ]
     )
+    # Superseded by the per-day index below; a unique slug-only index would
+    # reject the second day's alert record.
+    if "slug_1" in movie_alerts().index_information():
+        movie_alerts().drop_index("slug_1")
     movie_alerts_indexes = movie_alerts().create_indexes(
         [
-            # One alert per movie; repeated cron runs must not re-email.
-            IndexModel([("slug", ASCENDING)], unique=True),
+            # One alert per movie per Bangladesh day; repeated cron runs within
+            # the day must not re-email.
+            IndexModel(
+                [("slug", ASCENDING), ("notified_date", ASCENDING)], unique=True
+            ),
         ]
     )
     return {

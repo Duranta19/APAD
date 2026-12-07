@@ -1,9 +1,10 @@
 """Movie release alerts: email when a watched movie starts showing.
 
 Polls the Star Cineplex catalog (api.kichole.com) for active listings, picks
-out watched movies that have been released, and emails each one exactly once.
-Notified slugs are recorded in the movie_alerts collection, so an external
-cron can call this as often as it likes without repeating an alert.
+out watched movies that have been released, and emails each one at most once
+per Bangladesh calendar day (so a missed alert repeats the next day). Alerts
+are recorded in the movie_alerts collection, keyed by (slug, notified_date),
+so an external cron can call this as often as it likes within a day.
 
 A movie matches when:
     (slug in MOVIE_ALERT_SLUGS or title.en in MOVIE_ALERT_TITLES)
@@ -19,7 +20,7 @@ Env:
 import html
 import logging
 import os
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -32,6 +33,9 @@ logger = logging.getLogger(__name__)
 
 CATALOG_URL = "https://api.kichole.com/catalog/api/movies"
 SITE_URL = "https://starcineplex.com"
+
+# Bangladesh Standard Time: fixed UTC+6, no DST (so no tzdata dependency).
+BD_TZ = timezone(timedelta(hours=6), "Asia/Dhaka")
 
 _HEADERS = {
     "accept": "application/json",
@@ -83,12 +87,25 @@ async def fetch_active_movies() -> list[dict[str, Any]]:
     return data
 
 
-def _already_notified(slugs: list[str]) -> set[str]:
-    cursor = database.movie_alerts().find({"slug": {"$in": slugs}}, {"slug": 1})
+def _bd_today(now_utc: datetime) -> str:
+    """The Bangladesh calendar date (YYYY-MM-DD) for a UTC instant.
+
+    Dedupe is per Bangladesh day, not UTC day: 18 Dec 00:01 BST is still
+    17 Dec in UTC, while 18 Dec 22:00 BST is 18 Dec in UTC, so UTC days would
+    treat them as different days and send twice.
+    """
+    return now_utc.astimezone(BD_TZ).date().isoformat()
+
+
+def _already_notified(slugs: list[str], bd_date: str) -> set[str]:
+    """Slugs already alerted on the given Bangladesh day."""
+    cursor = database.movie_alerts().find(
+        {"slug": {"$in": slugs}, "notified_date": bd_date}, {"slug": 1}
+    )
     return {doc["slug"] for doc in cursor}
 
 
-def _record(movie: dict[str, Any], recipients: list[str]) -> None:
+def _record(movie: dict[str, Any], recipients: list[str], now_utc: datetime) -> None:
     try:
         database.movie_alerts().insert_one(
             {
@@ -97,10 +114,14 @@ def _record(movie: dict[str, Any], recipients: list[str]) -> None:
                 "release_classification": movie.get("releaseClassification"),
                 "is_now_showing": movie.get("isNowShowing"),
                 "recipients": recipients,
-                "notified_at": datetime.now(UTC),
+                # Bangladesh local time, kept as a string because Mongo dates
+                # are always stored as UTC and would lose the +06:00 offset.
+                "notified_at": now_utc.astimezone(BD_TZ).isoformat(timespec="seconds"),
+                "notified_date": _bd_today(now_utc),
+                "created_at": now_utc,
             }
         )
-    except DuplicateKeyError:  # a concurrent run got there first
+    except DuplicateKeyError:  # a concurrent run already alerted today
         pass
 
 
@@ -153,7 +174,11 @@ async def check_releases(dry_run: bool = False) -> dict[str, Any]:
     movies = await fetch_active_movies()
     watched = [m for m in movies if is_watched(m)]
     released = [m for m in watched if is_released(m)]
-    notified = _already_notified([m["slug"] for m in released if m.get("slug")])
+    now_utc = datetime.now(UTC)
+    bd_date = _bd_today(now_utc)
+    notified = _already_notified(
+        [m["slug"] for m in released if m.get("slug")], bd_date
+    )
     to_send = [m for m in released if m.get("slug") not in notified]
 
     summary: dict[str, Any] = {
@@ -166,7 +191,8 @@ async def check_releases(dry_run: bool = False) -> dict[str, Any]:
             }
             for m in watched
         ],
-        "already_notified": sorted(notified),
+        "bd_date": bd_date,
+        "already_notified_today": sorted(notified),
         "sent": [],
         "dry_run": dry_run,
     }
@@ -180,6 +206,6 @@ async def check_releases(dry_run: bool = False) -> dict[str, Any]:
         logger.info("Movie alert: emailing %s to %s", movie["slug"], recipients)
         await email.send_message(recipients, subject, body)
         # Record only after a successful send, so a failure retries next run.
-        _record(movie, recipients)
+        _record(movie, recipients, now_utc)
         summary["sent"].append(movie["slug"])
     return summary
