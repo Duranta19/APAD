@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from app import database, scheduler
 from app.routes.cycle import router as cycle_router
 from app.routes.drive import router as drive_router
+from app.routes.movies import router as movies_router
 from app.routes.papers import router as papers_router
 from app.routes.task import router as task_router
 
@@ -43,6 +44,7 @@ app.include_router(drive_router)
 app.include_router(papers_router)
 app.include_router(task_router)
 app.include_router(cycle_router)
+app.include_router(movies_router)
 
 
 @app.get("/")
