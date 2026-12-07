@@ -23,6 +23,7 @@ MONGODB_DB = os.getenv("MONGODB_DB", "apad")
 
 PAPERS_COLLECTION = "papers"
 DIGESTS_COLLECTION = "digests"
+MOVIE_ALERTS_COLLECTION = "movie_alerts"
 
 
 @lru_cache(maxsize=1)
@@ -40,6 +41,10 @@ def papers() -> Collection:
 
 def digests() -> Collection:
     return get_db()[DIGESTS_COLLECTION]
+
+
+def movie_alerts() -> Collection:
+    return get_db()[MOVIE_ALERTS_COLLECTION]
 
 
 def close_client() -> None:
@@ -63,9 +68,16 @@ def init_db() -> dict[str, list[str]]:
             IndexModel([("sent_at", DESCENDING)]),
         ]
     )
+    movie_alerts_indexes = movie_alerts().create_indexes(
+        [
+            # One alert per movie; repeated cron runs must not re-email.
+            IndexModel([("slug", ASCENDING)], unique=True),
+        ]
+    )
     return {
         PAPERS_COLLECTION: papers_indexes,
         DIGESTS_COLLECTION: digests_indexes,
+        MOVIE_ALERTS_COLLECTION: movie_alerts_indexes,
     }
 
 
