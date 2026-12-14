@@ -80,6 +80,21 @@ def is_released(movie: dict[str, Any]) -> bool:
 async def fetch_active_movies() -> list[dict[str, Any]]:
     async with httpx.AsyncClient(timeout=30, headers=_HEADERS) as client:
         response = await client.get(CATALOG_URL, params={"listing": "active"})
+        if response.is_error:
+            # Log who blocked us (WAF/CDN headers + body) to tell an IP/geo
+            # block apart from a rate limit or an API change.
+            diag = {
+                k: v
+                for k, v in response.headers.items()
+                if k.lower() in ("server", "via", "retry-after", "content-type")
+                or k.lower().startswith(("cf-", "x-amz", "x-cache"))
+            }
+            logger.warning(
+                "Catalog returned %s; headers=%s body=%r",
+                response.status_code,
+                diag,
+                response.text[:300],
+            )
         response.raise_for_status()
         data = response.json()
     if not isinstance(data, list):
